@@ -1,0 +1,2 @@
+  @JoinColumn(name = "description")
+	    private String description;

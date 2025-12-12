@@ -1,0 +1,67 @@
+package com.example.demo.services;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.example.demo.entities.ERole;
+import com.example.demo.entities.Message;
+import com.example.demo.entities.Role;
+import com.example.demo.entities.User;
+import com.example.demo.repositories.MessageRepository;
+import com.example.demo.repositories.UserRepository;
+
+@Service
+public class MessageServiceImpl implements MessageService {
+	   @Autowired
+	    private MessageRepository messageRepository;
+	    
+	    @Autowired
+	    private UserRepository userRepository;
+	    
+	    public Message sendMessage(Message message, User sender) throws Exception {
+	        // Vérifier les permissions en fonction du rôle
+	        User receiver = message.getReceiver();
+	        
+	        if (sender.getRoles().stream().anyMatch(role -> role.getName() == ERole.ADMIN)) {
+	            // L'admin peut envoyer à n'importe qui
+	            message.setSender(sender);
+	            message.setTimestamp(new Date());
+	            return messageRepository.save(message);
+	        } else if (sender.getRoles().stream().anyMatch(role -> role.getName() == ERole.CLIENT)) {
+	            // Le client ne peut envoyer qu'à l'admin
+	            boolean isReceiverAdmin = receiver.getRoles().stream()
+	                .anyMatch(role -> role.getName() == ERole.ADMIN);
+	            
+	            if (isReceiverAdmin) {
+	                message.setSender(sender);
+	                message.setTimestamp(new Date());
+	                return messageRepository.save(message);
+	            } else {
+	                throw new Exception("Les clients ne peuvent envoyer des messages qu'aux administrateurs");
+	            }
+	        } else {
+	            throw new Exception("Rôle non autorisé à envoyer des messages");
+	        }
+	    }
+	    
+	    public List<Message> getConversation(User user1, User user2) {
+	        return messageRepository.findBySenderAndReceiverOrReceiverAndSenderOrderByTimestampDesc(
+	            user1, user2, user1, user2);
+	    }
+	    
+	    public List<Message> getUserMessages(User user) {
+	        return messageRepository.findBySenderOrReceiverOrderByTimestampDesc(user, user);
+	    }
+	    
+	    public List<Message> getMessagesForAdmin(User admin) {
+	        if (admin.getRoles().stream().noneMatch(role -> role.getName() == ERole.ADMIN)) {
+	            return new ArrayList<>();
+	        }
+	        return messageRepository.findByReceiver(admin);
+	    }
+}

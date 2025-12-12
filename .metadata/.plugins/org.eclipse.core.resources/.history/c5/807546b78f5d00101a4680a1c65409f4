@@ -1,0 +1,54 @@
+package com.example.demo.services;
+
+import java.util.ArrayList;
+import java.util.Date;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+
+import com.example.demo.entities.ERole;
+import com.example.demo.entities.Message;
+import com.example.demo.entities.Role;
+import com.example.demo.entities.User;
+import com.example.demo.repositories.MessageRepository;
+import com.example.demo.repositories.UserRepository;
+
+@Service
+public class MessageServiceImpl implements MessageService {
+	  @Autowired
+	    private MessageRepository messageRepository;
+	    
+	    @Autowired
+	    private UserRepository userRepository;
+
+	    public Message sendMessage(User sender, User receiver, String content) {
+	        // Vérification des rôles
+	        boolean isAdmin = sender.getRoles().stream().anyMatch(role -> role.getName() == ERole.ADMIN);
+	        boolean isClientSender = sender.getRoles().stream().anyMatch(role -> role.getName() == ERole.CLIENT);
+	        boolean isClientReceiver = receiver.getRoles().stream().anyMatch(role -> role.getName() == ERole.CLIENT);
+
+	        if ((isAdmin && isClientReceiver) || 
+	            (isClientSender && receiver.getRoles().stream().anyMatch(role -> role.getName() == ERole.ADMIN))) {
+	            
+	            Message message = new Message();
+	            message.setSender(sender);
+	            message.setReceiver(receiver);
+	            message.setContent(content);
+	            message.setTimestamp(new Date());
+	            
+	            return messageRepository.save(message);
+	        } else {
+	            throw new RuntimeException("Les règles d'envoi de message ne sont pas respectées");
+	        }
+	    }
+
+	    public List<Message> getMessagesForUser(User user) {
+	        return messageRepository.findBySenderOrReceiverOrderByTimestampDesc(user, user);
+	    }
+
+	    public List<Message> getConversation(User user1, User user2) {
+	        return messageRepository.findBySenderAndReceiverOrReceiverAndSenderOrderByTimestamp(user1, user2, user1, user2);
+	    }
+	}
